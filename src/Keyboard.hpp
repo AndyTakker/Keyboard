@@ -9,6 +9,7 @@
 // - при ОТПУСКАНИИ нажатой кнопки вызывает обработчик, в котором можно реализовать логику обработки
 //   нажатий кнопок.
 // - содержит функцию автоматической инициализации портов, на которых опрашиваются кнопки.
+// - безопасная отложенная инициализация портов, исключающая конфликты при создании глобальных объектов.
 //
 // При инициализации класса нужно передать указатель на функцию, которая будет
 // возвращать текущее время в миллисекундах. Можно ипользовать функцию Sysclock.Millis
@@ -88,6 +89,11 @@ class Keyboard {
 
   // Конструктор
   Keyboard(const KeyConfig (&keys)[N], uint32_t (*getMillis)(), bool autoInit = true)
+      : m_keys(keys), m_getMillis(getMillis), m_autoInit(autoInit) {
+    // Конструктор безопасен для глобальных объектов
+  }
+
+  /* Keyboard(const KeyConfig (&keys)[N], uint32_t (*getMillis)(), bool autoInit = true)
       : m_keys(keys), m_getMillis(getMillis) {
 
     // Если установлен флаг автоинициализации, то инициализируем порты, на которых кнопки
@@ -96,7 +102,17 @@ class Keyboard {
         pinMode(m_keys[i].pinName, m_keys[i].pinMode);
       }
     }
-  };
+  }; */
+
+  // Явная инициализация пинов. Безопасно вызывать многократно.
+  void begin() {
+    if (!m_pinsInitialized) {
+      for (size_t i = 0; i < N; ++i) {
+        pinMode(m_keys[i].pinName, m_keys[i].pinMode);
+      }
+      m_pinsInitialized = true;
+    }
+  }
 
   bool update(); // Функция опроса и обновления состояния кнопок. Должна вызываться максимально часто (не реже интервала DEBOUNCE).
   void setDebounce(uint32_t debounceMs) { m_debounceMs = debounceMs; };
@@ -173,6 +189,10 @@ class Keyboard {
   KeyCallback m_longPressCallback = nullptr; // Обработчик долгого нажатия
   uint32_t m_debounceMs = 20;                // Задержка антидребезга в ms.
   volatile uint32_t lastRead = 0;            // Время последнего опроса клавиатуры
+
+  // Поля для управления инициализацией
+  bool m_autoInit;
+  bool m_pinsInitialized = false;
 };
 
 //==============================================================================
@@ -183,6 +203,11 @@ class Keyboard {
 //------------------------------------------------------------------------------
 template <size_t N>
 bool Keyboard<N>::update() {
+  // Ленивая инициализация: безопасно и прозрачно для пользователя
+  if (m_autoInit && !m_pinsInitialized) {
+    begin();
+  }
+
   bool anyKeyChanged = false;
 
   uint32_t now = m_getMillis();
