@@ -21,20 +21,34 @@
 //------------------------------------------------------------------------------
 #include <Keyboard.hpp>
 #include <Logs.h>
+
+#ifndef ARDUINO
 #include <SysClock.h>
 #include <debug.h>
+#else
+#include <Arduino.h>
+#endif
 
 enum class KeyId : uint8_t { UP = 0,
                              DOWN };
 
 // Конфигурация опрашиваемых кнопок
+#ifndef ARDUINO
 static const KeyConfig keys[] = {
     {PD3, Bit_RESET, (uint8_t)KeyId::UP, 1000},
     {PD2, Bit_RESET, (uint8_t)KeyId::DOWN, 800}};
+#else
+static const KeyConfig keys[] = {
+    {11, Bit_RESET, (uint8_t)KeyId::UP, 1000},
+    {12, Bit_RESET, (uint8_t)KeyId::DOWN, 800}};
+#endif
 
-const uint8_t countKeys = sizeof(keys) / sizeof(keys[0]);         // Количество опрашиваемых кнопок
+const uint8_t countKeys = sizeof(keys) / sizeof(keys[0]); // Количество опрашиваемых кнопок
+#ifndef ARDUINO
 static Keyboard<countKeys> keyboard(keys, Sysclock.Millis, true); // Создаем экземпляр Keyboard с указанными кнопками
-
+#else
+static Keyboard<countKeys> keyboard(keys, (uint32_t (*)())millis, true); // Создаем экземпляр Keyboard с указанными кнопками
+#endif
 // Пример обработчика нажатий кнопок. Обработчика может не быть.
 void onKeyEvent(const KeyEvent &e) {
   // Для указанной кнопки проверяем, как долго она была нажата
@@ -58,13 +72,23 @@ void onLongPressEvent(const KeyEvent &e) {
 }
 
 //==============================================================================
+#ifdef ARDUINO
+void setup() {
+#else
 int main() {
   SystemCoreClockUpdate();
-#ifdef LOG_ENABLE
-  USART_Printf_Init(115200);
 #endif
+
+#ifdef LOG_ENABLE
+#ifndef ARDUINO
+  USART_Printf_Init(115200);
   logs("SystemClk: %lu\r\n", SystemCoreClock);        // Для посмотреть частоту процесора (48мГц)
   logs("   ChipID: 0x%08lX\r\n", DBGMCU_GetCHIPID()); // Для посмотреть ID чипа, от нефиг делать
+#else
+  Serial.begin(115200);
+  logs("Start...\r\n");
+#endif
+#endif
 
   keyboard.setCallback(onKeyEvent);                // Подключить обработчик
   keyboard.setLongPressCallback(onLongPressEvent); // Подключить обработчик
@@ -73,17 +97,19 @@ int main() {
     if (keyboard.update()) { // Опрашиваем клавиатуру
       logs("Keyboard update\r\n");
 
-      // Пример ниже можно использовать вместо коллбека или вместе с ним.
-      // для более изощренных обработок
+// Пример ниже можно использовать вместо коллбека или вместе с ним.
+// для более изощренных обработок
+#ifndef ARDUINO
       auto statuses = keyboard.getStatus();
+#else
+      // Второй вариант вызова функции для получения статусов. Для ардуино только он.
+      KeyStatus statuses[countKeys]; // Массив статусов
+      keyboard.getStatus(statuses);  // Получаем статусы
+#endif
       // В исследовательских целях выведем состояние клавиш
       for (auto &s : statuses) {
         logs("Id: %d, Pressed: %d, Duration: %ld, LongPress: %d\r\n", s.id, s.isPressed, s.pressDuration, s.isLongPress);
       }
-
-      // Второй вариант вызова функции для получения статусов
-      // KeyStatus statuses[countKeys]; // Массив статусов
-      // keyboard.getStatus(statuses);  // Получаем статусы
 
       // Анализируем текущее состояние всех кнопок (уже с учетом антидребезга)
       // Пример-1: одновременное нажатие UP + DOWN
