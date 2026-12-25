@@ -110,7 +110,7 @@ class Keyboard {
 #ifdef ARDUINO
         // Для Arduino: строгое приведение нашего enum class к uint8_t,
         // ::pinMode гарантирует вызов глобальной функции Arduino, а не метода класса
-        ::pinMode(m_keys[i].pinName, static_cast<uint8_t>(m_keys[i].pinMode));
+        ::pinMode(m_keys[i].pinName, m_keys[i].pinMode);
 #else
         pinMode(m_keys[i].pinName, m_keys[i].pinMode);
 #endif
