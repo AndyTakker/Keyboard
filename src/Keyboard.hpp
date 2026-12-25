@@ -15,6 +15,7 @@
 // из библиотеки SysClock или любую другую.
 //
 // Добавлена подержка Arduino-framework.
+// Добавлен вызов callback при долгом удержании кнопки в момент превышения порога.
 //------------------------------------------------------------------------------
 #pragma once
 
@@ -81,7 +82,6 @@ class Keyboard {
   KeyStatus statuses[N];
 #endif
   public:
-
   // Явно запретим copy/move экземпляра класса
   Keyboard(const Keyboard &) = delete;
   Keyboard &operator=(const Keyboard &) = delete;
@@ -101,6 +101,7 @@ class Keyboard {
   bool update(); // Функция опроса и обновления состояния кнопок. Должна вызываться максимально часто (не реже интервала DEBOUNCE).
   void setDebounce(uint32_t debounceMs) { m_debounceMs = debounceMs; };
   void setCallback(KeyCallback cb) { m_callback = cb; }
+  void setLongPressCallback(KeyCallback cb) { m_longPressCallback = cb; }
 
   bool isPressed(uint8_t keyId) const {
     for (size_t i = 0; i < N; ++i) {
@@ -116,6 +117,7 @@ class Keyboard {
     for (size_t i = 0; i < N; ++i) {
       m_states[i].pressed = false;
       m_states[i].pressTime = 0;
+      m_states[i].longPressFired = false;
     }
     lastRead = 0;
   }
@@ -158,17 +160,19 @@ class Keyboard {
   }
 
   private:
-  struct KeyState {     // Состояние одной кнопки
-    bool pressed;       // Предыдущее состояние
-    uint32_t pressTime; // Момент нажатия
+  struct KeyState {              // Состояние одной кнопки
+    bool pressed;                // Предыдущее состояние
+    uint32_t pressTime;          // Момент нажатия
+    bool longPressFired = false; // Флаг вызова обработчика долгого нажатия
   };
 
-  const KeyConfig *m_keys;            // Указатель на массив конфигурации кнопок
-  volatile KeyState m_states[N] = {}; // Массив состояний опрашиваемых кнопок
-  uint32_t (*m_getMillis)();          // Функция получения текущего времени
-  KeyCallback m_callback = nullptr;   // Обработчик нажатий
-  uint32_t m_debounceMs = 20;         // Задержка антидребезга в ms.
-  volatile uint32_t lastRead = 0;     // Время последнего опроса клавиатуры
+  const KeyConfig *m_keys;                   // Указатель на массив конфигурации кнопок
+  volatile KeyState m_states[N] = {};        // Массив состояний опрашиваемых кнопок
+  uint32_t (*m_getMillis)();                 // Функция получения текущего времени
+  KeyCallback m_callback = nullptr;          // Обработчик нажатий
+  KeyCallback m_longPressCallback = nullptr; // Обработчик долгого нажатия
+  uint32_t m_debounceMs = 20;                // Задержка антидребезга в ms.
+  volatile uint32_t lastRead = 0;            // Время последнего опроса клавиатуры
 };
 
 //==============================================================================
@@ -195,10 +199,22 @@ bool Keyboard<N>::update() {
     bool raw = (pinRead(m_keys[i].pinName) == m_keys[i].activeLevel);
     // Текущее состояние - нажата, а предыдущее - не нажата, фиксируем факт первого нажатия
     if (raw && !m_states[i].pressed) {
-      m_states[i].pressed = raw;   // Фиксируем факт нажатия
-      m_states[i].pressTime = now; // и время нажатия
+      m_states[i].pressed = raw;          // Фиксируем факт нажатия
+      m_states[i].pressTime = now;        // и время нажатия
+      m_states[i].longPressFired = false; // сброс при новом нажатии
       anyKeyChanged = true;
       continue; // К следующей кнопке
+    }
+
+    // Кнопка удерживается — проверяем порог long press
+    if (raw && m_states[i].pressed && !m_states[i].longPressFired) {
+      uint32_t duration = now - m_states[i].pressTime;
+      if (duration >= m_keys[i].holdTimeMs) {
+        m_states[i].longPressFired = true;
+        if (m_longPressCallback) {
+          m_longPressCallback({m_keys[i].id, true, duration});
+        }
+      }
     }
 
     // Была нажата, но сейчас отпущена

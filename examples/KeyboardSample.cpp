@@ -51,6 +51,12 @@ void onKeyEvent(const KeyEvent &e) {
   }
 }
 
+// Пример обработчика долгого удержания кнопки. Обработчика может не быть.
+void onLongPressEvent(const KeyEvent &e) {
+  // Для указанной кнопки проверяем, как долго она была нажата
+  logs("LONG PRESS (%lu ms): %d\n", e.pressDuration, e.id);
+}
+
 //==============================================================================
 int main() {
   SystemCoreClockUpdate();
@@ -60,8 +66,9 @@ int main() {
   logs("SystemClk: %lu\r\n", SystemCoreClock);        // Для посмотреть частоту процесора (48мГц)
   logs("   ChipID: 0x%08lX\r\n", DBGMCU_GetCHIPID()); // Для посмотреть ID чипа, от нефиг делать
 
-  keyboard.setCallback(onKeyEvent); // Подключить обработчик
-  keyboard.clear(); // Очистить состояние кнопок. Все будут ненажаты. Это для примера.
+  keyboard.setCallback(onKeyEvent);                // Подключить обработчик
+  keyboard.setLongPressCallback(onLongPressEvent); // Подключить обработчик
+  keyboard.clear();                                // Очистить состояние кнопок. Все будут ненажаты. Это для примера.
   while (1) {
     if (keyboard.update()) { // Опрашиваем клавиатуру
       logs("Keyboard update\r\n");
