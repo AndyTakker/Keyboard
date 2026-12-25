@@ -47,9 +47,19 @@ struct KeyConfig { // Конфигурация одной опрашиваемо
   uint8_t id;          // Уникальный идентификатор кнопки.
   uint32_t holdTimeMs; // Порог долгого нажатия (мс)
 #ifndef ARDUINO
-  GPIOMode_TypeDef pinMode = GPIO_Mode_IPU; // Режим пина по умолчанию
+  GPIOMode_TypeDef pinMode; // Режим пина
 #else
-  uint8_t pinMode; // = INPUT_PULLUP; // Режим пина по умолчанию для arduino не поддерживается
+  uint8_t pinMode; // Режим пина
+#endif
+
+  // Конструктор с дефолтным значением.
+  // Решает все проблемы компилятора с агрегатной инициализацией.
+#ifndef ARDUINO
+  KeyConfig(PinName p, BitAction a, uint8_t i, uint32_t h, GPIOMode_TypeDef m = GPIO_Mode_IPU)
+      : pinName(p), activeLevel(a), id(i), holdTimeMs(h), pinMode(m) {}
+#else
+  KeyConfig(uint8_t p, bool a, uint8_t i, uint32_t h, uint8_t m = INPUT_PULLUP)
+      : pinName(p), activeLevel(a), id(i), holdTimeMs(h), pinMode(m) {}
 #endif
 };
 
@@ -93,22 +103,17 @@ class Keyboard {
     // Конструктор безопасен для глобальных объектов
   }
 
-  /* Keyboard(const KeyConfig (&keys)[N], uint32_t (*getMillis)(), bool autoInit = true)
-      : m_keys(keys), m_getMillis(getMillis) {
-
-    // Если установлен флаг автоинициализации, то инициализируем порты, на которых кнопки
-    if (autoInit) {
-      for (size_t i = 0; i < N; ++i) {
-        pinMode(m_keys[i].pinName, m_keys[i].pinMode);
-      }
-    }
-  }; */
-
   // Явная инициализация пинов. Безопасно вызывать многократно.
   void begin() {
     if (!m_pinsInitialized) {
       for (size_t i = 0; i < N; ++i) {
+#ifdef ARDUINO
+        // Для Arduino: строгое приведение нашего enum class к uint8_t,
+        // ::pinMode гарантирует вызов глобальной функции Arduino, а не метода класса
+        ::pinMode(m_keys[i].pinName, static_cast<uint8_t>(m_keys[i].pinMode));
+#else
         pinMode(m_keys[i].pinName, m_keys[i].pinMode);
+#endif
       }
       m_pinsInitialized = true;
     }
