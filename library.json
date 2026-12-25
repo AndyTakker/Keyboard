@@ -1,8 +1,8 @@
 {
   "name": "Keyboard",
-  "version": "1.0.0",
-  "description": "Keyboard access for CH32V003 and WCH RISC-V MCUs.",
-  "keywords": ["key", "keyboard", "CH32V003", "WCH", "RISC-V", "bare-metal"],
+  "version": "1.0.1",
+  "description": "Keyboard access for CH32V003, Arduino Nano, ESP32, WCH RISC-V MCUs.",
+  "keywords": ["key", "keyboard", "CH32V003", "Arduino", "ESP32", "WCH", "RISC-V", "bare-metal"],
   "authors": {
     "name": "A. Kolesov",
     "maintainer": true
@@ -14,6 +14,6 @@
   "license": "MIT",
   "homepage": "https://github.com/AndyTakker/Keyboard",
   "frameworks": "*",
-  "platforms": ["wch-riscv"],
+  "platforms": ["wch-riscv", "atmelavr", "espressif32"],
   "headers": ["Keyboard.hpp"]
 }
