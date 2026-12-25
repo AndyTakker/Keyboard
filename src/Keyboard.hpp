@@ -13,7 +13,7 @@
 // При инициализации класса нужно передать указатель на функцию, которая будет
 // возвращать текущее время в миллисекундах. Можно ипользовать функцию Sysclock.Millis
 // из библиотеки SysClock или любую другую.
-// 
+//
 // Добавлена подержка Arduino-framework.
 //------------------------------------------------------------------------------
 #pragma once
@@ -80,7 +80,13 @@ class Keyboard {
 #else
   KeyStatus statuses[N];
 #endif
-public:
+  public:
+
+  // Явно запретим copy/move экземпляра класса
+  Keyboard(const Keyboard &) = delete;
+  Keyboard &operator=(const Keyboard &) = delete;
+
+  // Конструктор
   Keyboard(const KeyConfig (&keys)[N], uint32_t (*getMillis)(), bool autoInit = true)
       : m_keys(keys), m_getMillis(getMillis) {
 
@@ -157,12 +163,12 @@ public:
     uint32_t pressTime; // Момент нажатия
   };
 
-  const KeyConfig *m_keys;          // Указатель на массив конфигурации кнопок
-  KeyState m_states[N] = {};        // Массив состояний опрашиваемых кнопок
-  uint32_t (*m_getMillis)();        // Функция получения текущего времени
-  KeyCallback m_callback = nullptr; // Обработчик нажатий
-  uint32_t m_debounceMs = 20;       // Задержка антидребезга в ms.
-  uint32_t lastRead = 0;            // Время последнего опроса клавиатуры
+  const KeyConfig *m_keys;            // Указатель на массив конфигурации кнопок
+  volatile KeyState m_states[N] = {}; // Массив состояний опрашиваемых кнопок
+  uint32_t (*m_getMillis)();          // Функция получения текущего времени
+  KeyCallback m_callback = nullptr;   // Обработчик нажатий
+  uint32_t m_debounceMs = 20;         // Задержка антидребезга в ms.
+  volatile uint32_t lastRead = 0;     // Время последнего опроса клавиатуры
 };
 
 //==============================================================================
